@@ -1,3 +1,4 @@
+
 import csv
 import configparser
 import datetime
@@ -7,7 +8,6 @@ import openpyxl
 import os
 import time
 from oauth2client.service_account import ServiceAccountCredentials
-from a1r_config import Cfg
 
 class common():
     def __init__(self):
@@ -23,7 +23,7 @@ class common():
         self.C_MENU_TBL_TITLE = eval(config_ini['Menu']['MENU_TBL_TITLE'])
 
         # [Browser]
-        self.C_TMPDL_PATH = Cfg.work_tmpdl_path
+        self.C_TMPDL_PATH = config_ini['Browser']['TMPDL_PATH']
         #self.C_USRPROFILE_DIR = config_ini['Browser']['USRPROFILE_DIR']
         #self.C_USRPROFILE_DIR2 = config_ini['Browser']['USRPROFILE_DIR2']
 
@@ -65,8 +65,8 @@ class common():
         self.C_C_Shimei = '氏名'
         self.C_T_OuboNichiji ='応募日時'
 
-        self.C_Path_tmpDL = Cfg.work_tmpdl_path
-        self.C_Path_tmpDLgamen = Cfg.work_tmpdl_gamen_path
+        self.C_Path_tmpDL = "tmpDownload"
+        self.C_Path_tmpDLgamen = "tmpDownload/gamen"
 
         self.C_Split_Char_Plus = "+"
         self.C_Split_Char_Or = "or"
@@ -74,7 +74,7 @@ class common():
         self.C_HAJIMARI_ROW = 4
 
         self.C_F_RENZOKU = './../ini/renzoku.ini'
-        self.C_F_KICK = Cfg.path_kick_ini
+        self.C_F_KICK = './../ini/kick.ini'
         self.C_F_DATE = './../ini/date.ini'
 
     def Cmn_getFullPath(self, path1):
@@ -194,36 +194,47 @@ class Cmn_SpreadIO():
 
         # google Spread Linkage Data
         #self.g_json_file = 'a1r_wk/saiyo-kanri-ac59bd246bc1.json'
-        self.g_json_file_shiko = Cfg.spread_json_shiko
-        self.g_json_file_test = Cfg.spread_json_test
-        #self.g_json_file = 'a1r_wk/saiyo-kanri-b52026c1c214.json'
+        #self.g_json_file = 'a1r_wk/saiyo-kanrSpIO_accessSpreadi-b52026c1c214.json'
+        #self.g_json_file_shiko = 'a1r_wk/saiyo-kanri-b2c4dc57d01c.json'
+        #self.g_json_file_test = 'a1r_wk/saiyo-kanri2-5ccd90b1ff8b.json'
+        self.g_json_file_shiko = 'a1r_wk/saiyo-kanri-631defec14ec.json'
 
-        self.g_file_name = Cfg.spread_ss_test
-        self.g_file_name_shiko = Cfg.spread_ss_shiko
-        self.sheet_name_UketsukeTchiran = Cfg.sheet_name_uketsuke
-        self.sheet_name_MailJoken = Cfg.sheet_name_mail_joken
-        self.sheet_name_TaioHyo = Cfg.sheet_name_taiohyo
-        self.sheet_name_dra = Cfg.sheet_name_dra
-        self.sheet_eigyobi = Cfg.sheet_name_eigyobi
-        self.sheet_name_idpw = Cfg.sheet_name_idpw
+        #self.g_file_name = '応募者受付一覧表(TEST)'
+        self.g_file_name_shiko = '応募者受付一覧表(自動更新)'
+        self.sheet_name_UketsukeTchiran = '受付一覧★'
+        self.sheet_name_MailJoken = '動作条件'
+        self.sheet_name_TaioHyo = '対応表'
+        self.sheet_name_dra = '所属課変換'
+        self.sheet_eigyobi = '営業日'
+        self.sheet_name_idpw = 'IDPW'
         #self.sheet_name_timer = 'タイマー'
-
-        #self.g_url = "https://docs.google.com/spreadsheets/d/1uC65Yjdw4p9eZiHj9Cappp6sLSNIdb_s5poO5uCVzIo/edit#gid=997943992"
 
         self.scope = ['https://spreadsheets.google.com/feeds',
                  'https://www.googleapis.com/auth/drive']
 
         self.targetSS_shiko = self.SpIO_accessSpread(self.g_file_name_shiko, self.g_json_file_shiko)
-        self.targetSS = self.SpIO_accessSpread(self.g_file_name, self.g_json_file_test)
+        #self.targetSS = self.SpIO_accessSpread(self.g_file_name, self.g_json_file_test)
         aa = 1
 
     def SpIO_getTargetSS_shiko(self):
         return self.targetSS_shiko
 
-    def SpIO_getTargetSS(self):
-        return self.targetSS
-
+    #def SpIO_getTargetSS(self):
+    #    return self.targetSS
     def SpIO_accessSpread(self, g_file_name, g_json_file):
+
+        g_json_fileFull = self.common.Cmn_getFullPath(g_json_file)
+        credentials = ServiceAccountCredentials.from_json_keyfile_name(g_json_fileFull, self.scope)
+        gc = gspread.authorize(credentials)
+        rtn = None
+
+        try:
+            rtn = gc.open(g_file_name)
+        except Exception as e:
+            print(f"★SpreadSheet open失敗: {e}")  # ← この行を追加
+            return None
+        return rtn
+    def QQQQSpIO_accessSpread(self, g_file_name, g_json_file):
 
         status = True
         g_json_fileFull = self.common.Cmn_getFullPath(g_json_file)
@@ -233,18 +244,12 @@ class Cmn_SpreadIO():
         rtn = None
 
         try:
-            #print("++ access spread ++ " + g_file_name )
             rtn = gc.open(g_file_name)
-            #if self.g_json_file2 in g_json_file:
-            #rtn = gc.open_by_key("d41f1bf71cf79b7b855396a6d3cc4875da15bd58")
-            #else:
-            #    rtn = gc.open_by_key("1zfZDBETplvA50ESm9VGEmUHiMkmnLwNn0KmhhRgfIB0")
         except:
             return None
         return rtn
 
     def SpIO_accessSpreadSheet(self, sheet_name, tSS):
-        # sheet_list = [self.targetSS.title for ws in self.targetSS.worksheets()]
 
         for i in range(1, 10):
             self.wks = tSS.worksheet(sheet_name)
@@ -260,39 +265,23 @@ class Cmn_QjinSpreadIO():
         self.common = common()
 
         # google Spread Linkage Dat
-        self.g_file_name = Cfg.qjin_spreadsheet_name
-        self.sheet_name_BaitaiKanri = Cfg.qjin_sheet_baitai_kanri
-        self.sheet_name_Msg = Cfg.qjin_sheet_msg
-        self.sheet_name_Mst = Cfg.qjin_sheet_mst
-        self.g_json_file_test = Cfg.spread_json_test
+        self.g_file_name = '求人媒体更新管理表'
+        self.sheet_name_BaitaiKanri = '媒体管理表'
+        self.sheet_name_Msg = 'MSG'
+        self.sheet_name_Mst = '※'
+        #self.g_json_file_test = 'a1r_wk/saiyo-kanri2-5ccd90b1ff8b.json'
+        self.g_json_file_shiko = 'a1r_wk/saiyo-kanri-631defec14ec.json'
 
         self.scope = ['https://spreadsheets.google.com/feeds',
                       'https://www.googleapis.com/auth/drive']
 
-        self.targetSS = self.SpIO_accessSpread(self.g_file_name, self.g_json_file_test)
+        self.targetSS = self.SpIO_accessSpread(self.g_file_name, self.g_json_file_shiko)
 
     def SpIO_getTargetSS(self):
 
         return self.targetSS
 
     def SpIO_accessSpread(self, g_file_name, g_json_file):
-        g_json_fileFull = self.common.Cmn_getFullPath(g_json_file)
-        print("JSON PATH:", g_json_fileFull)
-        import os
-        print("EXISTS:", os.path.exists(g_json_fileFull))
-        credentials = ServiceAccountCredentials.from_json_keyfile_name(g_json_fileFull, self.scope)
-        gc = gspread.authorize(credentials)
-        rtn = None
-        try:
-            rtn = gc.open(g_file_name)
-        except Exception as e:
-            import traceback
-            print("SpIO_accessSpread ERROR:", e)
-            traceback.print_exc()
-            return None
-        return rtn
-
-    def qqqqSpIO_accessSpread(self, g_file_name, g_json_file):
 
         g_json_fileFull = self.common.Cmn_getFullPath(g_json_file)
         credentials = ServiceAccountCredentials.from_json_keyfile_name(g_json_fileFull, self.scope)
@@ -302,7 +291,6 @@ class Cmn_QjinSpreadIO():
         return rtn
 
     def SpIO_accessSpreadSheet(self, sheet_name):
-        # sheet_list = [self.targetSS.title for ws in self.targetSS.worksheets()]
 
         for i in range(1, 10):
             self.wks = self.targetSS.worksheet(sheet_name)
@@ -310,4 +298,4 @@ class Cmn_QjinSpreadIO():
                 break
 
         return self.wks
-        #250911
+        #260313
