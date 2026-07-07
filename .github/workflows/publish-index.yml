@@ -1,0 +1,53 @@
+name: Publish to self-hosted index
+
+# main に push するたびに、
+# 1. パッケージをビルド
+# 2. gh-pages ブランチにある既存の配布物(過去バージョン)を保持しつつ
+# 3. 新しいビルド成果物を追加し、簡易インデックス(index.html)を再生成
+# 4. gh-pages ブランチへ反映 (GitHub Pagesとして公開される)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tool
+        run: pip install build
+
+      - name: Build package (wheel + sdist)
+        run: python -m build
+
+      - name: Checkout existing gh-pages (if it exists)
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: public
+        continue-on-error: true
+
+      - name: Copy new build artifacts into package store
+        run: |
+          mkdir -p public/packages
+          cp dist/* public/packages/
+
+      - name: Regenerate simple index
+        run: python scripts/gen_index.py
+
+      - name: Deploy to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./public
