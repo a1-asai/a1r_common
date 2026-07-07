@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "a1r_common"
+version = "0.1.0"
+description = "採用管理・求人媒体更新関連の共通処理ライブラリ"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "あなたの名前", email = "you@example.com"}
+]
+dependencies = [
+    "gspread",
+    "openpyxl",
+    "oauth2client",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "build", "twine"]
+
+[project.urls]
+Homepage = "https://github.com/yourname/a1r_common"
+
+[tool.setuptools.packages.find]
+where = ["src"]
