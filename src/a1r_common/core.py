@@ -10,7 +10,10 @@ import time
 from oauth2client.service_account import ServiceAccountCredentials
 
 class common():
-    def __init__(self):
+    def __init__(self, script_dir):
+
+        self.base_dir = script_dir
+
         path = self.Cmn_getFullPath('a1r_wk/a1r_config.ini')
 
         config_ini = configparser.ConfigParser()
@@ -77,13 +80,21 @@ class common():
         self.C_F_KICK = './../ini/kick.ini'
         self.C_F_DATE = './../ini/date.ini'
 
-    def Cmn_getFullPath(self, path1):
 
-        base = os.path.dirname(os.path.abspath(__file__))
-        base2 = os.path.join("../", path1)
-        basex = ""
-        basex = os.path.normpath(os.path.join(base, base2))
-        return basex
+    def Cmn_getFullPath(self, path1):
+        candidates = []
+        candidates.append(os.path.normpath(os.path.join(self.base_dir, "../", path1)))
+        candidates.append(os.path.normpath(os.path.join(os.getcwd(), path1)))
+        candidates.append(os.path.normpath(os.path.join(os.getcwd(), "../", path1)))
+
+        #print(f"[DEBUG] cwd = {os.getcwd()}")
+        for c in candidates:
+            #print(f"[DEBUG] checking: {c} exists={os.path.exists(c)}")
+            if os.path.exists(c):
+                #print(f"[DEBUG] SELECTED: {c}")
+                return c
+
+        return candidates[0]
 
     def Cmn_getDate(self, zenjitsuFlg):
 
@@ -116,8 +127,8 @@ class common():
 
     def Cmn_writeFile(self, filepath, val):
 
-        # filepath = './../ini/renzoku.ini'
-        log_file = open(filepath, 'w', encoding="UTF-8")
+        file_path = self.Cmn_getFullPath(filepath)
+        log_file = open(file_path, 'w', encoding="UTF-8")
 
         log_file.write(val)
         log_file.close()
@@ -132,11 +143,12 @@ class common():
     # get Latest Download File
     def Cmn_rmDownloadedFile(self, w_TmpDlDir):
 
-        if not os.path.isdir(w_TmpDlDir):
+        TmpDlDir = self.Cmn_getFullPath(w_TmpDlDir)
+        if not os.path.isdir(TmpDlDir):
             return False
 
-        for name in os.listdir(w_TmpDlDir):
-            path = os.path.join(w_TmpDlDir, name)
+        for name in os.listdir(TmpDlDir):
+            path = os.path.join(TmpDlDir, name)
 
             # ファイルのみ削除（ディレクトリは無視）
             if os.path.isfile(path):
@@ -150,13 +162,15 @@ class common():
 
     def Cmn_getLatestDownloadedFileName(self, w_TmpDlDir):
 
+        TmpDlDir = self.Cmn_getFullPath(w_TmpDlDir)
+
         timeout_second = 10
         poll_interval = 0.5
         end_time = time.time() + timeout_second
 
         while time.time() < end_time:
             files = [
-                f for f in glob.glob(os.path.join(w_TmpDlDir, "*"))
+                f for f in glob.glob(os.path.join(TmpDlDir, "*"))
                 if os.path.isfile(f)
             ]
 
@@ -187,10 +201,10 @@ class common():
 
 class Cmn_SpreadIO():
 
-    def __init__(self):
+    def __init__(self, script_dir):
         super().__init__()
 
-        self.common = common()
+        self.common = common(script_dir)
 
         # google Spread Linkage Data
         #self.g_json_file = 'a1r_wk/saiyo-kanri-ac59bd246bc1.json'
@@ -208,6 +222,7 @@ class Cmn_SpreadIO():
         self.sheet_eigyobi = '営業日'
         self.sheet_name_idpw = 'IDPW'
         #self.sheet_name_timer = 'タイマー'
+        self.sheet_sakujo_moji = "削除文字"
 
         self.scope = ['https://spreadsheets.google.com/feeds',
                  'https://www.googleapis.com/auth/drive']
@@ -221,7 +236,7 @@ class Cmn_SpreadIO():
 
     #def SpIO_getTargetSS(self):
     #    return self.targetSS
-    def SpIO_accessSpread(self, g_file_name, g_json_file):
+    def QQQSpIO_accessSpread(self, g_file_name, g_json_file):
 
         g_json_fileFull = self.common.Cmn_getFullPath(g_json_file)
         credentials = ServiceAccountCredentials.from_json_keyfile_name(g_json_fileFull, self.scope)
@@ -234,22 +249,35 @@ class Cmn_SpreadIO():
             print(f"★SpreadSheet open失敗: {e}")  # ← この行を追加
             return None
         return rtn
-    def QQQQSpIO_accessSpread(self, g_file_name, g_json_file):
 
-        status = True
+    def SpIO_accessSpread(self, g_file_name, g_json_file):
         g_json_fileFull = self.common.Cmn_getFullPath(g_json_file)
-
         credentials = ServiceAccountCredentials.from_json_keyfile_name(g_json_fileFull, self.scope)
         gc = gspread.authorize(credentials)
-        rtn = None
 
-        try:
-            rtn = gc.open(g_file_name)
-        except:
-            return None
-        return rtn
+        max_retry = 3
+        for i in range(max_retry):
+            try:
+                rtn = gc.open(g_file_name)
+                return rtn
+            except Exception as e:
+                print(f"★SpreadSheet open失敗(試行{i + 1}/{max_retry}): {e}")
+                if i < max_retry - 1:
+                    time.sleep(5)  # 少し待ってリトライ
+        return None
 
     def SpIO_accessSpreadSheet(self, sheet_name, tSS):
+        if tSS is None:
+            print(f"★SpreadSheet未オープンのためworksheet取得不可: {sheet_name}")
+            return None
+
+        for i in range(1, 10):
+            self.wks = tSS.worksheet(sheet_name)
+            if self.wks != None:
+                break
+        return self.wks
+
+    def QQQQSpIO_accessSpreadSheet(self, sheet_name, tSS):
 
         for i in range(1, 10):
             self.wks = tSS.worksheet(sheet_name)
@@ -259,16 +287,19 @@ class Cmn_SpreadIO():
 
 class Cmn_QjinSpreadIO():
 
-    def __init__(self):
+    def __init__(self, script_dir):
+
         super().__init__()
 
-        self.common = common()
+        self.common = common(script_dir)
 
         # google Spread Linkage Dat
         self.g_file_name = '求人媒体更新管理表'
         self.sheet_name_BaitaiKanri = '媒体管理表'
         self.sheet_name_Msg = 'MSG'
         self.sheet_name_Mst = '※'
+        self.sheet_name_baitaiIDretsu = '媒体ID列'
+
         #self.g_json_file_test = 'a1r_wk/saiyo-kanri2-5ccd90b1ff8b.json'
         self.g_json_file_shiko = 'a1r_wk/saiyo-kanri-631defec14ec.json'
 
@@ -298,4 +329,4 @@ class Cmn_QjinSpreadIO():
                 break
 
         return self.wks
-        #260313
+        #260731
